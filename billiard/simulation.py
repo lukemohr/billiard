@@ -1,7 +1,5 @@
 """Logic for billiards."""
 
-import numpy as np
-
 import billiard.utilities as util
 from billiard.ball import Ball
 from billiard.table import Table
@@ -20,7 +18,6 @@ class Simulation:
 
     def next_collision_update(
         self,
-        initial_guess: tuple[float, float] = (1.0, 1.0),
     ) -> None:
         """Determine the next collision location."""
         next_intersection = None
@@ -33,25 +30,23 @@ class Simulation:
             result = util.find_intersection_parametric(
                 self.ball,
                 self.table.contours[i],
-                initial_guess,
             )
+            print(f"result: {result}")
             if (
                 (result is not None)
-                and (not np.allclose(result[1], self.ball.location))
+                and (result[1] != self.ball.location)
                 and (
                     (next_intersection is None)
                     or (
                         (next_intersection is not None)
                         and (
-                            np.linalg.norm(result[1] - self.ball.location)
-                            < np.linalg.norm(
-                                next_intersection - self.ball.location,
-                            )
+                            (result[1] - self.ball.location).norm()
+                            < (next_intersection - self.ball.location).norm()
                         )
                     )
                 )
             ):
-                next_intersection = np.array(result[1])
+                next_intersection = result[1]
                 params = result[0]
                 contour_idx = i
         if next_intersection is None:
@@ -63,6 +58,8 @@ class Simulation:
             self.table.contours[contour_idx],
             params[1],
         )
+        print(self.ball.direction, normal)
+        print(normal.evalf())
         refl = util.reflection_vector(self.ball.direction, normal)
         # update ball location
         self.ball.location = next_intersection

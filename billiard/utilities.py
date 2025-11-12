@@ -1,17 +1,14 @@
 """Utility functions for the billiard module."""
 
-import numpy as np
-from scipy.differentiate import derivative
-from scipy.optimize import fsolve
+from sympy import Matrix, diff, solve, symbols
 
 from billiard.ball import Ball
 from billiard.contour import Contour
 
 
 def find_intersection_parametric(
-    param_eq1: Ball | Contour,
-    param_eq2: Ball | Contour,
-    initial_guess: tuple = (0, 0),
+    ball: Ball,
+    contour: Contour,
 ) -> tuple | None:
     """Find the intersection point of two parametric functions.
 
@@ -33,45 +30,51 @@ def find_intersection_parametric(
 
     """
 
-    def equations(params: tuple) -> tuple:
-        t, s = params
-        x1, y1 = param_eq1.x(t), param_eq1.y(t)
-        x2, y2 = param_eq2.x(s), param_eq2.y(s)
-        return (x1 - x2, y1 - y2)
-
-    output = fsolve(equations, initial_guess, full_output=True)
+    s, t = symbols("s t")
+    solutions = solve([ball.x - contour.x, ball.y - contour.y], (s, t))
+    print(solutions)
     # Return None if intersection is not found
-    if output[2] == 1:
-        t, s = output[0]
-    else:
+    if len(solutions) == 0:
         return None
     # Return None if intersection is outside parametric bounds
-    outside_eq1_bounds = isinstance(param_eq1, Contour) and (t < 0 or t > 1)
-    outside_eq2_bounds = isinstance(param_eq2, Contour) and (s < 0 or s > 1)
-    wrong_ball1_direc = isinstance(param_eq1, Ball) and (t < 0)
-    wrong_ball2_direc = isinstance(param_eq2, Ball) and (s < 0)
-    if (
-        outside_eq1_bounds
-        or outside_eq2_bounds
-        or wrong_ball1_direc
-        or wrong_ball2_direc
-    ):
-        return None
-    x, y = param_eq1.x(t), param_eq1.y(t)
-    return np.array([t, s]), np.array([x, y])
+    closest_soln = None
+    for solution in solutions:
+        # this feels a little squishy - any more robust way to handle?
+        if solution[0] > 1e-8:
+            # Problem: this doesn't work for periodic eqns - like circle. Solutions can
+            # still be outside 0,1. How to best work around this situation? or is it too
+            # specific?
+            # & (solution[1] >= 0) & (solution[1] <= 1):
+            if closest_soln is None:
+                closest_soln = solution
+            elif (
+                (solution[0] - ball.location[0]) ** 2
+                + (solution[1] - ball.location[1]) ** 2
+            ) < (
+                (closest_soln[0] - ball.location[0]) ** 2
+                + (closest_soln[1] - ball.location[1]) ** 2
+            ):
+                closest_soln = solution
+    return closest_soln, Matrix(
+        [
+            ball.x.subs(s, closest_soln[0]),
+            ball.y.subs(s, closest_soln[0]),
+        ]
+    )
 
 
-def find_normal(param_eq: Ball | Contour, t_value: float) -> np.ndarray:
+def find_normal(param_eq: Contour, t_value: float) -> Matrix:
     """Find the derivative of parametric equation at specified value."""
-    xoutput = derivative(param_eq.x, t_value)
-    youtput = derivative(param_eq.y, t_value)
-    if (not xoutput.success) or (not youtput.success):
-        msg = "Tangent of contour could not be found."
-        raise ValueError(msg)
-    normal = np.array([-youtput.df, xoutput.df])
-    return normal / np.linalg.norm(normal)
+    t = symbols("t")
+    xoutput = diff(param_eq.x, t)
+    youtput = diff(param_eq.y, t)
+    return (
+        Matrix([-youtput.subs(t, t_value), xoutput.subs(t, t_value)])
+        .normalized()
+        .evalf()
+    )
 
 
-def reflection_vector(incident: np.ndarray, normal: np.ndarray) -> np.ndarray:
+def reflection_vector(incident: Matrix, normal: Matrix) -> Matrix:
     """Find the reflection vector."""
-    return incident - 2 * np.dot(normal, incident) * normal
+    return (incident - 2 * normal.dot(incident) * normal).evalf()

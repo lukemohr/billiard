@@ -6,7 +6,7 @@
         "source.organizeImports": "explicit"
         },
     "editor.defaultFormatter": "charliermarsh.ruff",
-    "editor.rulers": [80],
+    "editor.rulers": [88],
     "rewrap.autoWrap.enabled": true
     },
     "python.testing.pytestArgs": [
