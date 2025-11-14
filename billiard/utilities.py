@@ -31,7 +31,7 @@ def find_intersection_parametric(
     """
 
     s, t = symbols("s t")
-    solutions = solve([ball.x - contour.x, ball.y - contour.y], (s, t))
+    solutions = solve([ball.x - contour.x, ball.y - contour.y], (s, t), dict=True)
     print(solutions)
     # Return None if intersection is not found
     if len(solutions) == 0:
@@ -40,27 +40,29 @@ def find_intersection_parametric(
     closest_soln = None
     for solution in solutions:
         # this feels a little squishy - any more robust way to handle?
-        if solution[0] > 1e-8:
-            # Problem: this doesn't work for periodic eqns - like circle. Solutions can
-            # still be outside 0,1. How to best work around this situation? or is it too
-            # specific?
-            # & (solution[1] >= 0) & (solution[1] <= 1):
+        if (
+            (solution[s] > 1e-8)
+            & (solution[t] >= contour.bounds[0])
+            & (solution[t] <= contour.bounds[1])
+        ):
             if closest_soln is None:
-                closest_soln = solution
+                closest_soln = (solution[s], solution[t])
             elif (
-                (solution[0] - ball.location[0]) ** 2
-                + (solution[1] - ball.location[1]) ** 2
+                (ball.x.subs(s, closest_soln[s]) - ball.location[0]) ** 2
+                + (ball.y.subs(s, closest_soln[s]) - ball.location[1]) ** 2
             ) < (
                 (closest_soln[0] - ball.location[0]) ** 2
                 + (closest_soln[1] - ball.location[1]) ** 2
             ):
-                closest_soln = solution
+                closest_soln = (solution[s], solution[t])
+    if closest_soln is None:
+        return None
     return closest_soln, Matrix(
         [
             ball.x.subs(s, closest_soln[0]),
             ball.y.subs(s, closest_soln[0]),
         ]
-    )
+    ).evalf()
 
 
 def find_normal(param_eq: Contour, t_value: float) -> Matrix:
